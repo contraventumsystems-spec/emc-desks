@@ -1,7 +1,7 @@
 import {useEffect, useLayoutEffect, useRef} from 'react';
 import {useLocation, useNavigationType} from 'react-router';
 import Lenis from 'lenis';
-import {gsap, ScrollTrigger, prefersReducedMotion, REDUCED} from '~/lib/motion';
+import {gsap, ScrollTrigger, prefersReducedMotion, DESKTOP, REDUCED} from '~/lib/motion';
 
 let lenis: Lenis | null = null;
 export const getLenis = () => lenis;
@@ -67,6 +67,25 @@ export function MotionProvider() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // direction of the next route transition (CSS: html[data-nav]): a link
+  // click pushes forward, history navigation pops back. Both run in the same
+  // task as React Router's own handlers, before the transition snapshots.
+  useEffect(() => {
+    const root = document.documentElement;
+    const onClick = (e: MouseEvent) => {
+      if ((e.target as Element | null)?.closest?.('a[href]')) root.dataset.nav = 'forward';
+    };
+    const onPop = () => {
+      root.dataset.nav = 'back';
+    };
+    document.addEventListener('click', onClick, true);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      window.removeEventListener('popstate', onPop);
+    };
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     (window as unknown as {__emcMotion: boolean}).__emcMotion = true;
@@ -117,7 +136,10 @@ export function MotionProvider() {
 
     const id = requestAnimationFrame(() => {
       lenis?.resize();
+      const desktop = window.matchMedia(DESKTOP).matches;
       document.querySelectorAll<HTMLElement>(stack ? '[data-stack]' : '[data-none]').forEach((el) => {
+        // data-stack="desktop": the section holds a sticky scene on phones, which a pin would freeze
+        if (el.dataset.stack === 'desktop' && !desktop) return;
         const next = el.nextElementSibling as HTMLElement | null;
         if (!next) return;
         next.classList.add('stack-cover');

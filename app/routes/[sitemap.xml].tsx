@@ -8,6 +8,8 @@ export async function loader({
   const response = await getSitemapIndex({
     storefront,
     request,
+    // EMC catalog pages that are not (yet) Shopify products
+    customChildSitemaps: ['/sitemap-emc.xml'],
   });
 
   response.headers.set('Cache-Control', `max-age=${60 * 60 * 24}`);

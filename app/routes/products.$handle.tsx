@@ -14,22 +14,45 @@ import {ProductForm} from '~/components/ProductForm';
 import {PurchasePanel} from '~/components/PurchasePanel';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {DemoProductView} from '~/components/DemoProduct';
-import {getProduct} from '~/lib/catalog';
-import {getCommerceIndex} from '~/lib/commerce';
+import {commerceFor, getCommerceIndex} from '~/lib/commerce';
 import {BRAND} from '~/lib/brand';
+import {breadcrumbLd, productLd, seoMeta, siteUrlFrom} from '~/lib/seo';
+import {getCategory, getProduct, renderOf} from '~/lib/catalog';
 
-export const meta: Route.MetaFunction = ({data}) => {
-  const title = data?.demo?.title ?? data?.product?.title ?? '';
-  const description = data?.demo?.subtitle ?? data?.product?.seo?.description ?? '';
-  return [
-    {title: `${title} | EMC – Electro Metal Construct`},
-    {name: 'description', content: description},
-    {
-      tagName: 'link',
-      rel: 'canonical',
-      href: `/products/${data?.demo?.handle ?? data?.product?.handle}`,
-    },
-  ];
+export const meta: Route.MetaFunction = ({data, matches}) => {
+  const origin = siteUrlFrom(matches);
+  const demo = data?.demo;
+  const product = data?.product;
+  if (demo) {
+    const category = getCategory(demo.category);
+    const commerce = commerceFor(demo, data?.commerceIndex ?? null);
+    return seoMeta({
+      origin,
+      title: `${demo.title} – ${demo.subtitle} | EMC`,
+      description: `${demo.subtitle}. ${demo.description}`,
+      path: `/products/${demo.handle}`,
+      image: renderOf(demo.art),
+      imageAlt: `${demo.title}: ${demo.subtitle}`,
+      type: 'product',
+      jsonLd: [
+        productLd(origin, demo, commerce),
+        breadcrumbLd(origin, [
+          {name: 'Acasă', path: '/'},
+          ...(category ? [{name: category.title, path: `/collections/${category.handle}`}] : []),
+          {name: demo.title, path: `/products/${demo.handle}`},
+        ]),
+      ],
+    });
+  }
+  const title = product?.seo?.title ?? product?.title ?? '';
+  return seoMeta({
+    origin,
+    title: `${title} | EMC`,
+    description: product?.seo?.description ?? product?.description ?? '',
+    path: `/products/${product?.handle ?? ''}`,
+    image: product?.selectedOrFirstAvailableVariant?.image?.url ?? undefined,
+    type: 'product',
+  });
 };
 
 /**

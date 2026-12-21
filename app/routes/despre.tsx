@@ -1,17 +1,20 @@
 import type {Route} from './+types/despre';
+import {seoMeta, siteUrlFrom} from '~/lib/seo';
 import {Reveal} from '~/components/motion/Reveal';
 import {ButtonA, ButtonLink} from '~/components/Button';
 import {IconFacebook} from '~/components/Icons';
 import {BRAND} from '~/lib/brand';
 
-export const meta: Route.MetaFunction = () => [
-  {title: 'Atelierul | EMC – Electro Metal Construct'},
-  {
-    name: 'description',
-    content:
+export const meta: Route.MetaFunction = ({matches}) =>
+  seoMeta({
+    origin: siteUrlFrom(matches),
+    title: 'Atelierul EMC – mobilier din oțel sudat și lemn masiv, făcut în România',
+    description:
       'Electro Metal Construct: un atelier românesc de construcții metalice care fabrică birouri la comandă cu rigoarea unei structuri.',
-  },
-];
+    path: '/despre',
+    image: '/renders/detail-joint.webp',
+    imageAlt: 'Îmbinare sudată și șlefuită pe cadrul unui birou EMC',
+  });
 
 const RULES = [
   {

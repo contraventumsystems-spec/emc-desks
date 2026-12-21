@@ -4,10 +4,19 @@ import {getPaginationVariables} from '@shopify/hydrogen';
 import {CollectionHero} from '~/components/CollectionHero';
 import {DemoProductCard, ShopifyProductCard} from '~/components/ProductCard';
 import {PRODUCTS} from '~/lib/catalog';
+import {itemListLd, seoMeta, siteUrlFrom} from '~/lib/seo';
 import {CATALOG_HANDLES, commerceFor, getCommerceIndex} from '~/lib/commerce';
 
-export const meta: Route.MetaFunction = () => {
-  return [{title: `Toate piesele | EMC – Electro Metal Construct`}];
+export const meta: Route.MetaFunction = ({matches}) => {
+  const origin = siteUrlFrom(matches);
+  return seoMeta({
+    origin,
+    title: 'Toate piesele – birouri, paturi și mese din metal și lemn | EMC',
+    description:
+      'Toată gama EMC: birouri executive și de gaming, paturi suspendate și mese din oțel sudat și lemn masiv, fabricate la comandă în România.',
+    path: '/collections/all',
+    jsonLd: [itemListLd(origin, 'Toate piesele EMC', PRODUCTS)],
+  });
 };
 
 export async function loader(args: Route.LoaderArgs) {

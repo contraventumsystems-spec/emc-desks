@@ -21,6 +21,18 @@ function robotsTxtData({url}: {url?: string}) {
 User-agent: *
 ${generalDisallowRules({sitemapUrl})}
 
+# Answer engines: allowed on the shop, same exclusions as everyone else.
+# A brief for them lives at /llms.txt
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: PerplexityBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+${generalDisallowRules({sitemapUrl})}
+
 # Google adsbot ignores robots.txt unless specifically named!
 User-agent: adsbot-google
 Disallow: /cart
@@ -54,6 +66,12 @@ Crawl-delay: 1
  */
 function generalDisallowRules({sitemapUrl}: {sitemapUrl?: string}) {
   return `Disallow: /cart
+Disallow: /api/
+Disallow: /studio
+Disallow: /discount/
+Disallow: /*?*Cadru=
+Disallow: /*?*Lemn=
+Disallow: /*?*Dimensiune=
 Disallow: /account
 Disallow: /collections/*sort_by*
 Disallow: /*/collections/*sort_by*
