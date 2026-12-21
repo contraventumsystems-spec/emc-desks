@@ -1,0 +1,15 @@
+EMC - Electro Metal Construct - logo
+
+SVG/  fisiere vectoriale: tipar, gravura laser, taiere CNC, firma, autocolante
+PNG/  imagini pentru Facebook, site, documente
+      _transparent = fara fundal
+      _cu_fundal   = cu fundalul de culoare
+
+Culori
+  Verde inchis (fundal)   #2F4C2D
+  Verde EMC               #609C5C
+  Verde deschis (lemn)    #A8CDA2
+  Fundal deschis          #EEF3EC
+
+Fonturi: Archivo Black (EMC), Montserrat SemiBold (Electro Metal Construct)
+Textul din logo e convertit in contur, deci nu trebuie instalate fonturile.
