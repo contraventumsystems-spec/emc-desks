@@ -1,15 +1,13 @@
 import type {Route} from './+types/collections.all';
 import {useLoaderData} from 'react-router';
-import {getPaginationVariables, Image, Money} from '@shopify/hydrogen';
-import {PaginatedResourceSection} from '~/components/PaginatedResourceSection';
-import {ProductItem} from '~/components/ProductItem';
-import type {CollectionItemFragment} from 'storefrontapi.generated';
+import {getPaginationVariables} from '@shopify/hydrogen';
 import {CollectionHero} from '~/components/CollectionHero';
-import {DemoProductCard} from '~/components/ProductCard';
+import {DemoProductCard, ShopifyProductCard} from '~/components/ProductCard';
 import {PRODUCTS} from '~/lib/catalog';
+import {CATALOG_HANDLES, commerceFor, getCommerceIndex} from '~/lib/commerce';
 
 export const meta: Route.MetaFunction = () => {
-  return [{title: `Toate produsele | EMC – Electro Metal Construct`}];
+  return [{title: `Toate piesele | EMC – Electro Metal Construct`}];
 };
 
 export async function loader(args: Route.LoaderArgs) {
@@ -29,19 +27,23 @@ export async function loader(args: Route.LoaderArgs) {
 async function loadCriticalData({context, request}: Route.LoaderArgs) {
   const {storefront} = context;
   const paginationVariables = getPaginationVariables(request, {
-    pageBy: 8,
+    pageBy: 48,
   });
 
-  const [{products}] = await Promise.all([
+  const [{products}, commerceIndex] = await Promise.all([
     storefront.query(CATALOG_QUERY, {
       variables: {...paginationVariables},
     }),
-    // Add other queries here, so that they are loaded in parallel
+    getCommerceIndex(storefront),
   ]);
-  // Demo mode: no real store linked yet (mock.shop) or no products in Shopify.
-  const showDemo =
-    !context.env.PUBLIC_STORE_DOMAIN || products.nodes.length === 0;
-  return {products, showDemo};
+  // The EMC catalog is always the presentation; Shopify supplies prices for
+  // the same handles. Products that exist only in Shopify are listed after
+  // it, except on mock.shop (no store linked), whose demo goods are not EMC's.
+  const storeLinked = Boolean(context.env.PUBLIC_STORE_DOMAIN);
+  const extra = storeLinked
+    ? products.nodes.filter((p) => !CATALOG_HANDLES.has(p.handle))
+    : [];
+  return {commerceIndex: storeLinked ? commerceIndex : {}, extra};
 }
 
 /**
@@ -54,37 +56,30 @@ function loadDeferredData({context}: Route.LoaderArgs) {
 }
 
 export default function Collection() {
-  const {products, showDemo} = useLoaderData<typeof loader>();
+  const {commerceIndex, extra} = useLoaderData<typeof loader>();
 
   return (
     <>
       <CollectionHero
-        title="Toate produsele"
-        kicker="Catalog EMC"
-        description="Birouri, paturi suspendate și mese din oțel și lemn masiv. Toate modelele pot fi adaptate la dimensiunile tale."
+        title="Toate piesele"
+        kicker="Atelierul EMC"
+        description="Birouri, paturi suspendate și mese din oțel sudat și lemn masiv."
       />
-      <section className="section section-mist" style={{paddingTop: '3rem'}}>
+      <section className="collection-body">
         <div className="container">
-          {showDemo ? (
-            <div className="products-grid">
-              {PRODUCTS.map((p) => (
-                <DemoProductCard key={p.handle} product={p} />
-              ))}
-            </div>
-          ) : (
-      <PaginatedResourceSection<CollectionItemFragment>
-        connection={products}
-        resourcesClassName="products-grid"
-      >
-        {({node: product, index}) => (
-          <ProductItem
-            key={product.id}
-            product={product}
-            loading={index < 8 ? 'eager' : undefined}
-          />
-        )}
-      </PaginatedResourceSection>
-          )}
+          <div className="products-grid">
+            {PRODUCTS.map((p, i) => (
+              <DemoProductCard
+                key={p.handle}
+                product={p}
+                eager={i < 3}
+                commerce={commerceFor(p, commerceIndex)}
+              />
+            ))}
+            {extra.map((p) => (
+              <ShopifyProductCard key={p.id} product={p} />
+            ))}
+          </div>
         </div>
       </section>
     </>

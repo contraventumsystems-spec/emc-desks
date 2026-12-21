@@ -52,12 +52,12 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
   return (
     <section
       className={className}
-      aria-label={layout === 'page' ? 'Cart page' : 'Cart drawer'}
+      aria-label={layout === 'page' ? 'Coșul tău' : 'Coș'}
     >
       <CartEmpty hidden={linesCount} layout={layout} />
       <div className="cart-details">
         <p id="cart-lines" className="sr-only">
-          Line items
+          Produse în coș
         </p>
         <div>
           <ul aria-labelledby="cart-lines">
@@ -88,20 +88,24 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
 
 function CartEmpty({
   hidden = false,
+  layout,
 }: {
   hidden: boolean;
   layout?: CartMainProps['layout'];
 }) {
   const {close} = useAside();
+  if (hidden) return null;
   return (
-    <div hidden={hidden}>
-      <br />
-      <p>
-        Coșul tău este gol. Descoperă birourile, paturile și mesele noastre.
-      </p>
-      <br />
-      <Link to="/collections" onClick={close} prefetch="viewport">
-        Vezi catalogul →
+    <div className="cart-empty">
+      <p className="lead">Coșul tău este gol.</p>
+      <p>Descoperă birourile, paturile și mesele EMC.</p>
+      <Link
+        to="/collections/all"
+        onClick={layout === 'aside' ? close : undefined}
+        prefetch="viewport"
+        className="btn"
+      >
+        Vezi toate produsele
       </Link>
     </div>
   );

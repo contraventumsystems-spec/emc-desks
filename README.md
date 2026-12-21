@@ -30,21 +30,26 @@ EMC **demo catalog** (see below).
 
 4. In the admin set up **Markets → Romania (RON)** and the **Romanian** language.
 
-## Demo catalog vs. real Shopify data
+## Catalog and commerce
 
-`app/lib/catalog.ts` holds ~10 demo products and 4 categories, with SVG
-placeholder renders (`app/components/ProductArt.tsx`).
+`app/lib/catalog.ts` is the presentation layer: copy, renders, specs, options.
+Shopify is the only source of truth for what can be bought
+(`app/lib/commerce.ts`):
 
-- `/collections/:handle` shows the Shopify collection if it exists **and has
-  products**; otherwise the demo category with the same handle.
-- `/products/:handle` shows the Shopify product if it exists; otherwise the
-  demo product (with “Comandă această configurație” → quote form).
-- `/collections/all` shows the demo catalog until a real store is linked.
+- A catalog piece is sold online only when a Shopify product with the same
+  handle exists and the chosen options match a real variant. Otherwise it is
+  quote-only (`/la-comanda`). Pieces with `purchase: 'quote'` (River) are
+  always quote-only.
+- Product page selection lives in the URL (`?Dimensiune=…&Cadru=…&Lemn=…`).
+- **Adaugă în coș** → session cart (`/cart` action). **Cumpără acum** →
+  `/api/buy-now`, a separate Storefront cart, straight to Shopify Checkout;
+  the basket is untouched.
+- Cards show Shopify prices when available, else the indicative catalog price.
+- Search matches the catalog locally (diacritics ignored), plus Shopify results.
 
-To go live, create collections with handles `birouri`, `paturi`, `mese`
-(and products, ideally with the same handles as the demo ones). They replace
-the demo automatically. The home page currently renders the demo catalog
-directly — switch it to a Shopify collection query once real products exist.
+Products for Shopify: `node scripts/shopify-products-csv.mjs` → import
+`shopify/emc-products.csv`. Full demo setup (payments, shipping, test orders):
+[SHOPIFY-DEMO-SETUP.md](SHOPIFY-DEMO-SETUP.md).
 
 ## Brand system
 

@@ -13,8 +13,9 @@ import {
 import type {Route} from './+types/root';
 import favicon from '~/assets/favicon.svg';
 import {FOOTER_QUERY, HEADER_QUERY} from '~/lib/fragments';
-import '@fontsource/archivo-black/400.css';
-import '@fontsource-variable/montserrat';
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
 import resetStyles from '~/styles/reset.css?url';
 import appStyles from '~/styles/app.css?url';
 import {PageLayout} from './components/PageLayout';
@@ -80,6 +81,8 @@ export async function loader(args: Route.LoaderArgs) {
     ...deferredData,
     ...criticalData,
     publicStoreDomain: env.PUBLIC_STORE_DOMAIN,
+    // the account link only shows when Customer Account API is configured
+    accountEnabled: Boolean(env.PUBLIC_CUSTOMER_ACCOUNT_API_CLIENT_ID),
     shop: getShopAnalytics({
       storefront,
       publicStorefrontId: env.PUBLIC_STOREFRONT_ID,
@@ -147,11 +150,19 @@ export function Layout({children}: {children?: React.ReactNode}) {
   const nonce = useNonce();
 
   return (
-    <html lang="ro">
+    <html lang="ro" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <meta name="theme-color" content="#0b0f0c" />
+        <meta name="theme-color" content="#0b0b0b" />
+        {/* hide reveal targets before first paint only when motion is allowed; unhide if JS never boots */}
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var d=document.documentElement;if(!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('js-motion');setTimeout(function(){if(!window.__emcMotion)d.classList.remove('js-motion')},4000)}}catch(e){}})();`,
+          }}
+        />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="stylesheet" href={resetStyles}></link>
         <link rel="stylesheet" href={appStyles}></link>
@@ -202,16 +213,20 @@ export function ErrorBoundary() {
   return (
     <div className="route-error">
       <span className="eyebrow">Eroare {errorStatus}</span>
-      <h1 style={{marginTop: 16}}>
+      <h1 style={{marginTop: 16, marginBottom: 0}}>
         {errorStatus === 404 ? 'Pagina nu există' : 'Ceva n-a mers bine'}
       </h1>
       <p className="lead" style={{margin: '16px 0 32px'}}>
         Ne pare rău. Încearcă din nou sau sună-ne la 0785 903 478.
       </p>
-      <a className="btn" href="/">Înapoi la magazin</a>
-      {errorMessage && (
+      <div style={{display: 'flex', gap: '0.5rem', flexWrap: 'wrap'}}>
+        <a className="btn" href="/">Înapoi la atelier</a>
+        <a className="btn-ghost" href="/collections/all">Vezi toate produsele</a>
+      </div>
+      {/* internal details only while developing, never to shoppers */}
+      {import.meta.env.DEV && errorMessage && (
         <fieldset>
-          <pre>{errorMessage}</pre>
+          <pre>{String(errorMessage)}</pre>
         </fieldset>
       )}
     </div>

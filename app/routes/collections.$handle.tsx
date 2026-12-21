@@ -7,6 +7,7 @@ import type {ProductItemFragment} from 'storefrontapi.generated';
 import {CollectionHero} from '~/components/CollectionHero';
 import {DemoProductCard, ShopifyProductCard} from '~/components/ProductCard';
 import {getCategory, getProductsByCategory} from '~/lib/catalog';
+import {CATALOG_HANDLES, commerceFor, getCommerceIndex} from '~/lib/commerce';
 
 export const meta: Route.MetaFunction = ({data}) => {
   const title = data?.collection?.title ?? data?.demo?.title ?? '';
@@ -34,34 +35,35 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
     pageBy: 8,
   });
 
-  if (!handle) {
-    throw redirect('/collections');
-  }
+  // Shopify's default "Home page" collection and the bespoke service are not
+  // shop categories: send them where the shopper expects to land.
+  if (!handle || handle === 'frontpage') throw redirect('/collections/all');
+  if (handle === 'la-comanda') throw redirect('/la-comanda');
 
-  const [{collection}] = await Promise.all([
+  const demo = getCategory(handle);
+  const [{collection}, commerceIndex] = await Promise.all([
     storefront.query(COLLECTION_QUERY, {
       variables: {handle, ...paginationVariables},
-      // Add other queries here, so that they are loaded in parallel
     }),
+    demo ? getCommerceIndex(storefront) : Promise.resolve(null),
   ]);
 
-  // Demo fallback: show the demo catalog until the collection exists in
-  // Shopify (or while it has no products yet).
-  const demo = getCategory(handle);
-  if (!collection || (demo && collection.products.nodes.length === 0)) {
-    if (demo) return {collection: null, demo};
-    throw new Response(`Collection ${handle} not found`, {
-      status: 404,
-    });
+  // EMC categories always render the EMC catalog (with Shopify prices when
+  // the products exist); Shopify-only products in the same collection follow.
+  if (demo) {
+    const extra =
+      collection?.products.nodes.filter((p) => !CATALOG_HANDLES.has(p.handle)) ?? [];
+    return {collection: null, demo, commerceIndex, extra};
+  }
+
+  if (!collection) {
+    throw new Response('Colecția nu există', {status: 404});
   }
 
   // The API handle might be localized, so redirect to the localized handle
   redirectIfHandleIsLocalized(request, {handle, data: collection});
 
-  return {
-    collection,
-    demo: null,
-  };
+  return {collection, demo: null, commerceIndex: null, extra: []};
 }
 
 /**
@@ -74,7 +76,7 @@ function loadDeferredData({context}: Route.LoaderArgs) {
 }
 
 export default function Collection() {
-  const {collection, demo} = useLoaderData<typeof loader>();
+  const {collection, demo, commerceIndex, extra} = useLoaderData<typeof loader>();
 
   if (!collection) {
     const products = demo ? getProductsByCategory(demo.handle) : [];
@@ -85,11 +87,19 @@ export default function Collection() {
           kicker={demo?.kicker}
           description={demo?.description}
         />
-        <section className="section section-mist" style={{paddingTop: '3rem'}}>
+        <section className="collection-body">
           <div className="container">
             <div className="products-grid">
-              {products.map((p) => (
-                <DemoProductCard key={p.handle} product={p} />
+              {products.map((p, i) => (
+                <DemoProductCard
+                  key={p.handle}
+                  product={p}
+                  eager={i < 3}
+                  commerce={commerceFor(p, commerceIndex)}
+                />
+              ))}
+              {extra.map((p) => (
+                <ShopifyProductCard key={p.id} product={p} />
               ))}
             </div>
           </div>
@@ -104,8 +114,14 @@ export default function Collection() {
         title={collection.title}
         description={collection.description}
       />
-      <section className="section section-mist" style={{paddingTop: '3rem'}}>
+      <section className="collection-body">
       <div className="container">
+      {collection.products.nodes.length === 0 && (
+        <div className="cart-empty">
+          <p className="lead">Această colecție nu are încă piese.</p>
+          <a className="btn" href="/collections/all">Vezi toate produsele</a>
+        </div>
+      )}
       <PaginatedResourceSection<ProductItemFragment>
         connection={collection.products}
         resourcesClassName="products-grid"

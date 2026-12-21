@@ -171,6 +171,30 @@ export const CART_QUERY_FRAGMENT = `#graphql
   }
 ` as const;
 
+/**
+ * Returned by every cart mutation (add, update, remove). Includes each line's
+ * variant so the product page can confirm the exact variant really landed in
+ * the basket before it opens the cart drawer.
+ */
+export const CART_MUTATE_FRAGMENT = `#graphql
+  fragment CartApiMutation on Cart {
+    id
+    totalQuantity
+    checkoutUrl
+    lines(first: 100) {
+      nodes {
+        id
+        quantity
+        merchandise {
+          ... on ProductVariant {
+            id
+          }
+        }
+      }
+    }
+  }
+` as const;
+
 const MENU_FRAGMENT = `#graphql
   fragment MenuItem on MenuItem {
     id

@@ -2,7 +2,8 @@ import type {CartApiQueryFragment} from 'storefrontapi.generated';
 import type {CartLayout} from '~/components/CartMain';
 import {CartForm, Money, type OptimisticCart} from '@shopify/hydrogen';
 import {useEffect, useId, useRef, useState} from 'react';
-import {useFetcher} from 'react-router';
+import {Link, useFetcher, useFetchers} from 'react-router';
+import {useAside} from '~/components/Aside';
 
 type CartSummaryProps = {
   cart: OptimisticCart<CartApiQueryFragment | null>;
@@ -20,9 +21,9 @@ export function CartSummary({cart, layout}: CartSummaryProps) {
 
   return (
     <div aria-labelledby={summaryId} className={className}>
-      <h4 id={summaryId}>Total</h4>
+      <h4 id={summaryId}>Sumar</h4>
       <dl role="group" className="cart-subtotal">
-        <dt>Subtotal</dt>
+        <dt>Subtotal (TVA inclus)</dt>
         <dd>
           {cart?.cost?.subtotalAmount?.amount ? (
             <Money data={cart?.cost?.subtotalAmount} />
@@ -41,20 +42,53 @@ export function CartSummary({cart, layout}: CartSummaryProps) {
         giftCardHeadingId={giftCardHeadingId}
         giftCardInputId={giftCardInputId}
       />
-      <CartCheckoutActions checkoutUrl={cart?.checkoutUrl} />
+      <p className="cart-shipping-note">
+        Livrarea, montajul și metodele de plată disponibile apar la finalizarea
+        comenzii, înainte să plătești.
+      </p>
+      <CartCheckoutActions checkoutUrl={cart?.checkoutUrl} layout={layout} />
     </div>
   );
 }
 
-function CartCheckoutActions({checkoutUrl}: {checkoutUrl?: string}) {
+/**
+ * Checkout uses the session cart's own Shopify checkoutUrl. While a quantity
+ * change or removal is still being saved, the button waits, so checkout
+ * always opens with the lines the shopper sees.
+ */
+function CartCheckoutActions({
+  checkoutUrl,
+  layout,
+}: {
+  checkoutUrl?: string;
+  layout: CartLayout;
+}) {
+  const {close} = useAside();
+  const pending = useFetchers().some(
+    (f) => f.state !== 'idle' && f.formAction?.startsWith('/cart'),
+  );
   if (!checkoutUrl) return null;
 
   return (
     <div className="cart-checkout-actions">
-      <a href={checkoutUrl} target="_self">
-        Finalizează comanda &rarr;
-      </a>
-      <br />
+      {pending ? (
+        <button type="button" className="btn btn-block" disabled>
+          Se actualizează coșul…
+        </button>
+      ) : (
+        <a href={checkoutUrl} target="_self">
+          Finalizează comanda
+        </a>
+      )}
+      {layout === 'aside' ? (
+        <button type="button" className="btn-ghost btn-block" onClick={close}>
+          Continuă cumpărăturile
+        </button>
+      ) : (
+        <Link to="/collections/all" className="btn-ghost btn-block">
+          Continuă cumpărăturile
+        </Link>
+      )}
     </div>
   );
 }
@@ -74,11 +108,11 @@ function CartDiscounts({
       ?.map(({code}) => code) || [];
 
   return (
-    <section aria-label="Discounts">
+    <section aria-label="Reduceri">
       {/* Have existing discount, display it with a remove option */}
       <dl hidden={!codes.length}>
         <div>
-          <dt id={discountsHeadingId}>Discounts</dt>
+          <dt id={discountsHeadingId}>Reduceri</dt>
           <UpdateDiscountForm>
             <div
               className="cart-discount"
@@ -87,7 +121,7 @@ function CartDiscounts({
             >
               <code>{codes?.join(', ')}</code>
               &nbsp;
-              <button type="submit" aria-label="Remove discount">
+              <button type="submit" aria-label="Elimină reducerea">
                 Elimină
               </button>
             </div>
@@ -108,7 +142,7 @@ function CartDiscounts({
             placeholder="Cod de reducere"
           />
           &nbsp;
-          <button type="submit" aria-label="Apply discount code">
+          <button type="submit" aria-label="Aplică codul de reducere">
             Aplică
           </button>
         </div>
@@ -193,7 +227,7 @@ function CartGiftCard({
   };
 
   return (
-    <section aria-label="Gift cards">
+    <section aria-label="Carduri cadou">
       {giftCardCodes && giftCardCodes.length > 0 && (
         <dl>
           <dt id={giftCardHeadingId}>Carduri cadou aplicate</dt>
@@ -223,7 +257,7 @@ function CartGiftCard({
       <AddGiftCardForm fetcherKey="gift-card-add">
         <div>
           <label htmlFor={giftCardInputId} className="sr-only">
-            Gift card code
+            Cod card cadou
           </label>
           <input
             id={giftCardInputId}
@@ -236,7 +270,7 @@ function CartGiftCard({
           <button
             type="submit"
             disabled={giftCardAddFetcher.state !== 'idle'}
-            aria-label="Apply gift card code"
+            aria-label="Aplică cardul cadou"
           >
             Aplică
           </button>
@@ -289,11 +323,11 @@ function RemoveGiftCardForm({
       &nbsp;
       <button
         type="submit"
-        aria-label={`Remove gift card ending in ${lastCharacters}`}
+        aria-label={`Elimină cardul cadou care se termină în ${lastCharacters}`}
         onClick={onRemoveClick}
         ref={buttonRef}
       >
-        Remove
+        Elimină
       </button>
     </CartForm>
   );

@@ -7,13 +7,15 @@ import type {
 } from 'storefrontapi.generated';
 import {Aside} from '~/components/Aside';
 import {Footer} from '~/components/Footer';
-import {AnnouncementBar, Header, HeaderMenu} from '~/components/Header';
+import {Header, MenuSheet} from '~/components/Header';
+import {MotionProvider} from '~/components/motion/MotionProvider';
 import {CartMain} from '~/components/CartMain';
 import {
   SEARCH_ENDPOINT,
   SearchFormPredictive,
 } from '~/components/SearchFormPredictive';
 import {SearchResultsPredictive} from '~/components/SearchResultsPredictive';
+import {renderOf, searchCatalog} from '~/lib/catalog';
 
 interface PageLayoutProps {
   cart: Promise<CartApiQueryFragment | null>;
@@ -21,6 +23,7 @@ interface PageLayoutProps {
   header: HeaderQuery;
   isLoggedIn: Promise<boolean>;
   publicStoreDomain: string;
+  accountEnabled?: boolean;
   children?: React.ReactNode;
 }
 
@@ -31,27 +34,34 @@ export function PageLayout({
   header,
   isLoggedIn,
   publicStoreDomain,
+  accountEnabled = false,
 }: PageLayoutProps) {
   return (
     <Aside.Provider>
       <CartAside cart={cart} />
       <SearchAside />
-      <MobileMenuAside header={header} publicStoreDomain={publicStoreDomain} />
-      <AnnouncementBar />
+      <MenuSheet />
+      <a href="#continut" className="skip-link label">
+        Sari la conținut
+      </a>
       {header && (
         <Header
           header={header}
           cart={cart}
           isLoggedIn={isLoggedIn}
           publicStoreDomain={publicStoreDomain}
+          accountEnabled={accountEnabled}
         />
       )}
-      <main>{children}</main>
+      <main id="continut" tabIndex={-1}>
+        {children}
+      </main>
       <Footer
         footer={footer}
         header={header}
         publicStoreDomain={publicStoreDomain}
       />
+      <MotionProvider />
     </Aside.Provider>
   );
 }
@@ -75,21 +85,26 @@ function SearchAside() {
   return (
     <Aside type="search" heading="Caută">
       <div className="predictive-search">
-        <br />
-        <SearchFormPredictive>
+        <SearchFormPredictive className="predictive-search-form">
           {({fetchResults, goToSearch, inputRef}) => (
             <>
+              <label htmlFor="predictive-q" className="sr-only">
+                Caută o piesă
+              </label>
               <input
+                id="predictive-q"
                 name="q"
                 onChange={fetchResults}
                 onFocus={fetchResults}
-                placeholder="Caută birouri, paturi, mese…"
+                placeholder="ex. Zenit, birou, masă…"
                 ref={inputRef}
                 type="search"
                 list={queriesDatalistId}
+                autoComplete="off"
               />
-              &nbsp;
-              <button className="btn" onClick={goToSearch}>Caută</button>
+              <button type="button" className="btn btn-sm" onClick={goToSearch}>
+                Caută
+              </button>
             </>
           )}
         </SearchFormPredictive>
@@ -97,13 +112,17 @@ function SearchAside() {
         <SearchResultsPredictive>
           {({items, total, term, state, closeSearch}) => {
             const {articles, collections, pages, products, queries} = items;
+            // EMC catalog pieces match locally (diacritics ignored)
+            const hits = term.current ? searchCatalog(term.current, 6) : [];
 
-            if (state === 'loading' && term.current) {
-              return <div>Se caută…</div>;
+            if (state === 'loading' && term.current && !hits.length) {
+              return <div role="status">Se caută…</div>;
             }
 
-            if (!total) {
-              return <SearchResultsPredictive.Empty term={term} />;
+            if (!total && !hits.length) {
+              return (
+                <SearchResultsPredictive.Empty term={term} closeSearch={closeSearch} />
+              );
             }
 
             return (
@@ -112,6 +131,29 @@ function SearchAside() {
                   queries={queries}
                   queriesDatalistId={queriesDatalistId}
                 />
+                {hits.length > 0 && (
+                  <div className="predictive-search-result">
+                    <h5>Piese EMC</h5>
+                    <ul>
+                      {hits.map((p) => {
+                        const img = renderOf(p.art);
+                        return (
+                          <li className="predictive-search-result-item" key={p.handle}>
+                            <Link to={`/products/${p.handle}`} onClick={closeSearch}>
+                              {img && (
+                                <img src={img} alt="" width={64} height={48} loading="lazy" />
+                              )}
+                              <div>
+                                <p>{p.title}</p>
+                                <small>{p.subtitle}</small>
+                              </div>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
                 <SearchResultsPredictive.Products
                   products={products}
                   closeSearch={closeSearch}
@@ -132,10 +174,10 @@ function SearchAside() {
                   closeSearch={closeSearch}
                   term={term}
                 />
-                {term.current && total ? (
+                {term.current ? (
                   <Link
                     onClick={closeSearch}
-                    to={`${SEARCH_ENDPOINT}?q=${term.current}`}
+                    to={`${SEARCH_ENDPOINT}?q=${encodeURIComponent(term.current)}`}
                   >
                     <p>
                       Toate rezultatele pentru <q>{term.current}</q> &rarr;
@@ -147,20 +189,6 @@ function SearchAside() {
           }}
         </SearchResultsPredictive>
       </div>
-    </Aside>
-  );
-}
-
-function MobileMenuAside({
-  header,
-  publicStoreDomain,
-}: {
-  header: PageLayoutProps['header'];
-  publicStoreDomain: PageLayoutProps['publicStoreDomain'];
-}) {
-  return (
-    <Aside type="mobile" heading="Meniu">
-      <HeaderMenu viewport="mobile" />
     </Aside>
   );
 }

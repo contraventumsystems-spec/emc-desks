@@ -34,10 +34,16 @@ export type DemoProduct = {
   title: string;
   category: string;
   subtitle: string;
+  /** Indicative "from" price in lei, shown only while Shopify has no price. */
   price: number;
   leadTime: string;
   art: ArtVariant;
   badge?: string;
+  /**
+   * 'quote' = always sold through a personal quote (one-off pieces), never
+   * through the cart, even if a Shopify product exists. Default: 'shop'.
+   */
+  purchase?: 'shop' | 'quote';
   description: string;
   highlights: string[];
   specs: {label: string; value: string}[];
@@ -48,9 +54,9 @@ export const CATEGORIES: DemoCategory[] = [
   {
     handle: 'birouri',
     title: 'Birouri',
-    kicker: 'Seria Geometric',
+    kicker: 'Seria Geometric · Ediții de 25',
     description:
-      'Birouri cu cadru din oțel și blat din lemn masiv. Linii geometrice, stabilitate totală.',
+      'Cinci birouri din oțel structural sudat de mână și stejar masiv ales placă cu placă. Fiecare piesă, numerotată și semnată.',
     art: 'zdesk',
   },
   {
@@ -58,7 +64,7 @@ export const CATEGORIES: DemoCategory[] = [
     title: 'Paturi suspendate',
     kicker: 'Seria Levitas',
     description:
-      'Paturi care par să plutească. Structură ascunsă din oțel, iluminare LED opțională.',
+      'Paturi care par să plutească: structură ascunsă din oțel, tăblie din lemn masiv și o lumină caldă dedesubt.',
     art: 'bed',
   },
   {
@@ -66,7 +72,7 @@ export const CATEGORIES: DemoCategory[] = [
     title: 'Mese',
     kicker: 'Dining & cafea',
     description:
-      'Mese de dining, măsuțe de cafea și blaturi cu rășină epoxidică.',
+      'Mese din lemn masiv pe cadru de oțel — inclusiv River, cu rășină turnată manual. Piese care adună oamenii.',
     art: 'dining',
   },
   {
@@ -74,12 +80,12 @@ export const CATEGORIES: DemoCategory[] = [
     title: 'La comandă',
     kicker: 'Proiecte unicat',
     description:
-      'Ai o idee sau o fotografie? Proiectăm și fabricăm exact ce îți dorești.',
+      'O formă care nu există încă? O desenăm împreună, o randăm 3D și o sudăm doar pentru tine.',
     art: 'custom',
   },
 ];
 
-const FRAME_COLORS = ['Negru mat', 'Alb mat', 'Grafit', 'Verde EMC'];
+const FRAME_COLORS = ['Negru mat', 'Grafit', 'Alb mat', 'Verde pădure'];
 const WOOD = ['Stejar natur', 'Stejar afumat', 'Nuc'];
 
 export const PRODUCTS: DemoProduct[] = [
@@ -88,7 +94,7 @@ export const PRODUCTS: DemoProduct[] = [
     title: 'Zenit',
     category: 'birouri',
     subtitle: 'Birou executiv cu panou frontal diagonal',
-    price: 6490,
+    price: 8400,
     leadTime: '3–4 săptămâni',
     art: 'zdesk',
     badge: 'Bestseller',
@@ -117,7 +123,7 @@ export const PRODUCTS: DemoProduct[] = [
     title: 'Prisma',
     category: 'birouri',
     subtitle: 'Birou cu picioare triunghiulare deschise',
-    price: 4290,
+    price: 6900,
     leadTime: '2–3 săptămâni',
     art: 'prism',
     description:
@@ -145,7 +151,7 @@ export const PRODUCTS: DemoProduct[] = [
     title: 'Delta',
     category: 'birouri',
     subtitle: 'Birou cu raft lateral integrat',
-    price: 5890,
+    price: 7800,
     leadTime: '3–4 săptămâni',
     art: 'delta',
     badge: 'Nou',
@@ -174,7 +180,7 @@ export const PRODUCTS: DemoProduct[] = [
     title: 'Vector L',
     category: 'birouri',
     subtitle: 'Birou de recepție în L, cu blat înălțat',
-    price: 8990,
+    price: 12900,
     leadTime: '4–5 săptămâni',
     art: 'lshape',
     description:
@@ -202,7 +208,7 @@ export const PRODUCTS: DemoProduct[] = [
     title: 'Axa',
     category: 'birouri',
     subtitle: 'Birou compact cu cadru în X',
-    price: 3490,
+    price: 6000,
     leadTime: '2–3 săptămâni',
     art: 'axis',
     description:
@@ -344,6 +350,7 @@ export const PRODUCTS: DemoProduct[] = [
     leadTime: '5–6 săptămâni',
     art: 'river',
     badge: 'Unicat',
+    purchase: 'quote',
     description:
       'Fiecare masă River este unică: două plăci de lemn cu muchie naturală, unite printr-un „râu” de rășină epoxidică turnată manual.',
     highlights: [
@@ -375,6 +382,51 @@ export function getProduct(handle: string) {
 export function getProductsByCategory(handle: string) {
   return PRODUCTS.filter((p) => p.category === handle);
 }
+
+/** Lowercase, no diacritics: "Masă" and "masa" match the same piece. */
+export function normalizeText(s: string) {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Local catalog search (title, subtitle, category, description, handle).
+ * Every word of the query has to appear somewhere in the piece.
+ */
+export function searchCatalog(term: string, limit = 12): DemoProduct[] {
+  const words = normalizeText(term).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return PRODUCTS.filter((p) => {
+    const category = getCategory(p.category);
+    const hay = normalizeText(
+      [p.title, p.subtitle, p.handle, category?.title ?? '', p.description, ...p.highlights].join(' '),
+    );
+    return words.every((w) => hay.includes(w));
+  }).slice(0, limit);
+}
+
+/**
+ * Text written for oak, rewritten for the wood actually selected, so a walnut
+ * configuration never reads "stejar" in its description or specifications.
+ */
+export function forWood(text: string, wood?: string) {
+  if (wood !== 'Nuc') return text;
+  return text.replace(/stejar(ul)?/gi, (m, art: string | undefined) => {
+    const word = `nuc${art ? 'ul' : ''}`;
+    return m[0] === 'S' ? word[0].toUpperCase() + word.slice(1) : word;
+  });
+}
+
+/** Pre-rendered studio shot of a piece (see /studio and public/renders). */
+export function renderOf(art: ArtVariant, view: 'hero' | 'front' = 'hero') {
+  if (art === 'custom') return null;
+  return `/renders/${art}${view === 'front' ? '-front' : ''}.webp`;
+}
+
+/** Position of each desk inside the limited series (Nr. 01 … 05). */
+export const SERIES_ORDER = ['birou-zenit', 'birou-delta', 'birou-vector-l', 'birou-prisma', 'birou-axa'];
 
 export function formatLei(amount: number) {
   return `${new Intl.NumberFormat('ro-RO').format(amount)} lei`;

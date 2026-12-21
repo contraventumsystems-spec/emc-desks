@@ -7,6 +7,7 @@ import {
   type PredictiveSearchReturn,
 } from '~/lib/search';
 import {useAside} from './Aside';
+import {CATALOG_HANDLES} from '~/lib/commerce';
 
 type PredictiveSearchItems = PredictiveSearchReturn['result']['items'];
 
@@ -89,7 +90,7 @@ function SearchResultsPredictiveArticles({
 
   return (
     <div className="predictive-search-result" key="articles">
-      <h5>Articles</h5>
+      <h5>Articole</h5>
       <ul>
         {articles.map((article) => {
           const articleUrl = urlWithTrackingParams({
@@ -130,7 +131,7 @@ function SearchResultsPredictiveCollections({
 
   return (
     <div className="predictive-search-result" key="collections">
-      <h5>Collections</h5>
+      <h5>Colecții</h5>
       <ul>
         {collections.map((collection) => {
           const collectionUrl = urlWithTrackingParams({
@@ -171,7 +172,7 @@ function SearchResultsPredictivePages({
 
   return (
     <div className="predictive-search-result" key="pages">
-      <h5>Pages</h5>
+      <h5>Pagini</h5>
       <ul>
         {pages.map((page) => {
           const pageUrl = urlWithTrackingParams({
@@ -200,11 +201,13 @@ function SearchResultsPredictiveProducts({
   products,
   closeSearch,
 }: PartialPredictiveSearchResult<'products'>) {
+  // catalog pieces are listed by SearchAside under "Piese EMC"
+  products = products.filter((p) => !CATALOG_HANDLES.has(p.handle));
   if (!products.length) return null;
 
   return (
     <div className="predictive-search-result" key="products">
-      <h5>Products</h5>
+      <h5>Alte produse</h5>
       <ul>
         {products.map((product) => {
           const productUrl = urlWithTrackingParams({
@@ -260,17 +263,24 @@ function SearchResultsPredictiveQueries({
 
 function SearchResultsPredictiveEmpty({
   term,
+  closeSearch,
 }: {
   term: React.MutableRefObject<string>;
+  closeSearch?: () => void;
 }) {
   if (!term.current) {
     return null;
   }
 
   return (
-    <p>
-      No results found for <q>{term.current}</q>
-    </p>
+    <div className="search-empty">
+      <p>
+        Niciun rezultat pentru <q>{term.current}</q>.
+      </p>
+      <Link className="btn btn-sm" to="/collections/all" onClick={closeSearch}>
+        Vezi toate produsele
+      </Link>
+    </div>
   );
 }
 

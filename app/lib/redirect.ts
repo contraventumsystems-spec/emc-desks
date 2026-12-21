@@ -21,3 +21,16 @@ export function redirectIfHandleIsLocalized(
     throw redirect(url.toString());
   }
 }
+
+/**
+ * Returns `path` only if it is a same-site path ("/cart", "/products/x?y=1").
+ * Rejects absolute URLs, protocol-relative "//evil", "/\evil" (browsers read
+ * the backslash as a slash) and control characters: prevents open redirects.
+ */
+export function safeLocalPath(path: unknown, fallback = '/'): string {
+  if (typeof path !== 'string' || !path.startsWith('/')) return fallback;
+  if (path.startsWith('//') || path.startsWith('/\\')) return fallback;
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f\\]/.test(path)) return fallback;
+  return path;
+}

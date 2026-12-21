@@ -1,4 +1,4 @@
-import {redirect, useLoaderData} from 'react-router';
+import {useLoaderData, type ShouldRevalidateFunction} from 'react-router';
 import type {Route} from './+types/products.$handle';
 import {
   getSelectedProductOptions,
@@ -11,21 +11,47 @@ import {
 import {ProductPrice} from '~/components/ProductPrice';
 import {ProductImage} from '~/components/ProductImage';
 import {ProductForm} from '~/components/ProductForm';
+import {PurchasePanel} from '~/components/PurchasePanel';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {DemoProductView} from '~/components/DemoProduct';
 import {getProduct} from '~/lib/catalog';
+import {getCommerceIndex} from '~/lib/commerce';
 import {BRAND} from '~/lib/brand';
 
 export const meta: Route.MetaFunction = ({data}) => {
+  const title = data?.demo?.title ?? data?.product?.title ?? '';
+  const description = data?.demo?.subtitle ?? data?.product?.seo?.description ?? '';
   return [
+    {title: `${title} | EMC – Electro Metal Construct`},
+    {name: 'description', content: description},
     {
-      title: `${data?.product?.title ?? data?.demo?.title ?? ''} | EMC – Electro Metal Construct`,
-    },
-    {
+      tagName: 'link',
       rel: 'canonical',
-      href: `/products/${data?.product?.handle ?? data?.demo?.handle}`,
+      href: `/products/${data?.demo?.handle ?? data?.product?.handle}`,
     },
   ];
+};
+
+/**
+ * Catalog pieces carry every variant in their loader data, so choosing an
+ * option only rewrites the URL (?Cadru=…): no refetch, no scroll jump.
+ * Cart actions (POST) still revalidate so prices and availability stay fresh.
+ */
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  currentUrl,
+  nextUrl,
+  nextParams,
+  formMethod,
+  defaultShouldRevalidate,
+}) => {
+  if (
+    !formMethod &&
+    currentUrl.pathname === nextUrl.pathname &&
+    getProduct(nextParams.handle ?? '')
+  ) {
+    return false;
+  }
+  return defaultShouldRevalidate;
 };
 
 export async function loader(args: Route.LoaderArgs) {
@@ -50,27 +76,26 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
     throw new Error('Expected product handle to be defined');
   }
 
-  const [{product}] = await Promise.all([
+  const [{product}, commerceIndex] = await Promise.all([
     storefront.query(PRODUCT_QUERY, {
       variables: {handle, selectedOptions: getSelectedProductOptions(request)},
     }),
-    // Add other queries here, so that they are loaded in parallel
+    getProduct(handle) ? getCommerceIndex(storefront) : Promise.resolve(null),
   ]);
 
+  // Catalog pieces always render with EMC's own presentation; Shopify (when
+  // a product with the same handle exists) supplies variants, prices and
+  // availability. No Shopify product = quote-only, never a fake checkout.
+  const demo = getProduct(handle);
   if (!product?.id) {
-    // Demo fallback until the product exists in Shopify.
-    const demo = getProduct(handle);
-    if (demo) return {product: null, demo};
+    if (demo) return {product: null, demo, commerceIndex};
     throw new Response(null, {status: 404});
   }
 
   // The API handle might be localized, so redirect to the localized handle
   redirectIfHandleIsLocalized(request, {handle, data: product});
 
-  return {
-    product,
-    demo: null,
-  };
+  return {product, demo, commerceIndex};
 }
 
 /**
@@ -86,8 +111,18 @@ function loadDeferredData({context, params}: Route.LoaderArgs) {
 }
 
 export default function Product() {
-  const {product, demo} = useLoaderData<typeof loader>();
-  if (!product) return demo ? <DemoProductView product={demo} /> : null;
+  const {product, demo, commerceIndex} = useLoaderData<typeof loader>();
+  if (demo) {
+    return (
+      <DemoProductView
+        key={demo.handle}
+        product={demo}
+        shopify={product ? {id: product.id, variants: product.variants.nodes} : null}
+        commerceIndex={commerceIndex}
+      />
+    );
+  }
+  if (!product) return null;
   return <ShopifyProduct product={product} />;
 }
 
@@ -132,11 +167,19 @@ function ShopifyProduct({
           />
           <small>TVA inclus</small>
         </div>
-        <ProductForm
-          productOptions={productOptions}
-          selectedVariant={selectedVariant}
+        <ProductForm productOptions={productOptions} />
+        <PurchasePanel
+          mode={
+            !selectedVariant
+              ? 'missing'
+              : selectedVariant.availableForSale
+                ? 'buy'
+                : 'unavailable'
+          }
+          variant={selectedVariant ?? null}
+          quoteHref={`/la-comanda?model=${encodeURIComponent(title)}`}
         />
-        <a href={BRAND.phoneHref} className="btn btn-ghost btn-block" style={{marginTop: 10}}>
+        <a href={BRAND.phoneHref} className="btn-ghost btn-block" style={{marginTop: 10}}>
           Întrebări? Sună-ne: {BRAND.phone}
         </a>
         <div className="pdp-details faq" style={{borderTop: '1px solid var(--line-on-light)'}}>
@@ -232,6 +275,11 @@ const PRODUCT_FRAGMENT = `#graphql
     }
     selectedOrFirstAvailableVariant(selectedOptions: $selectedOptions, ignoreUnknownOptions: true, caseInsensitiveMatch: true) {
       ...ProductVariant
+    }
+    variants(first: 250) {
+      nodes {
+        ...ProductVariant
+      }
     }
     adjacentVariants (selectedOptions: $selectedOptions) {
       ...ProductVariant

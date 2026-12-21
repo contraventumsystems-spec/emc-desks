@@ -3,6 +3,8 @@ import type {Route} from './+types/search';
 import {getPaginationVariables, Analytics} from '@shopify/hydrogen';
 import {SearchForm} from '~/components/SearchForm';
 import {SearchResults} from '~/components/SearchResults';
+import {DemoProductCard} from '~/components/ProductCard';
+import {searchCatalog} from '~/lib/catalog';
 import {
   type RegularSearchReturn,
   type PredictiveSearchReturn,
@@ -13,8 +15,12 @@ import type {
   PredictiveSearchQuery,
 } from 'storefrontapi.generated';
 
-export const meta: Route.MetaFunction = () => {
-  return [{title: `Hydrogen | Search`}];
+export const meta: Route.MetaFunction = ({data}) => {
+  const term = data && 'term' in data ? data.term : '';
+  return [
+    {title: `${term ? `„${term}” · ` : ''}Caută | EMC – Electro Metal Construct`},
+    {name: 'robots', content: 'noindex'},
+  ];
 };
 
 export async function loader({request, context}: Route.LoaderArgs) {
@@ -25,12 +31,16 @@ export async function loader({request, context}: Route.LoaderArgs) {
       ? predictiveSearch({request, context})
       : regularSearch({request, context});
 
-  searchPromise.catch((error: Error) => {
+  try {
+    return await searchPromise;
+  } catch (error) {
+    // Logged server-side; the shopper only sees a generic Romanian message.
     console.error(error);
-    return {term: '', result: null, error: error.message};
-  });
-
-  return await searchPromise;
+    const term = String(url.searchParams.get('q') || '').trim();
+    return isPredictive
+      ? {type: 'predictive' as const, term, result: getEmptyPredictiveSearchResult(), error: 'search_failed'}
+      : {type: 'regular' as const, term, result: null, error: 'search_failed'};
+  }
 }
 
 /**
@@ -40,29 +50,54 @@ export default function SearchPage() {
   const {type, term, result, error} = useLoaderData<typeof loader>();
   if (type === 'predictive') return null;
 
+  // EMC catalog pieces match locally (diacritics ignored: "masa" = "masă");
+  // Shopify results add anything else the store sells.
+  const hits = term ? searchCatalog(term, 24) : [];
+  const shopifyTotal = result?.total ?? 0;
+
   return (
     <div className="search">
-      <h1>Search</h1>
+      <span className="eyebrow">Caută în atelier</span>
+      <h1>Caută</h1>
       <SearchForm>
         {({inputRef}) => (
-          <>
+          <div className="search-form-row">
+            <label htmlFor="search-page-q" className="sr-only">
+              Caută o piesă
+            </label>
             <input
+              id="search-page-q"
               defaultValue={term}
               name="q"
-              placeholder="Search…"
+              placeholder="ex. Zenit, birou, masă…"
               ref={inputRef}
               type="search"
             />
-            &nbsp;
-            <button type="submit">Search</button>
-          </>
+            <button type="submit" className="btn">
+              Caută
+            </button>
+          </div>
         )}
       </SearchForm>
-      {error && <p style={{color: 'red'}}>{error}</p>}
-      {!term || !result?.total ? (
-        <SearchResults.Empty />
+      {error && (
+        <p className="pdp-note is-error" role="alert">
+          Căutarea nu a funcționat acum. Încearcă din nou.
+        </p>
+      )}
+      {hits.length > 0 && (
+        <section className="search-result" aria-label="Piese EMC">
+          <h2 className="eyebrow">Piese EMC · {hits.length}</h2>
+          <div className="products-grid">
+            {hits.map((p) => (
+              <DemoProductCard key={p.handle} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+      {!term || (!hits.length && !shopifyTotal) ? (
+        <SearchResults.Empty term={term} />
       ) : (
-        <SearchResults result={result} term={term}>
+        result && <SearchResults result={result} term={term}>
           {({articles, pages, products, term}) => (
             <div>
               <SearchResults.Products products={products} term={term} />

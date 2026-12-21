@@ -1,6 +1,7 @@
 import {Link} from 'react-router';
 import {Image, Money, Pagination} from '@shopify/hydrogen';
 import {urlWithTrackingParams, type RegularSearchReturn} from '~/lib/search';
+import {CATALOG_HANDLES} from '~/lib/commerce';
 
 type SearchItems = RegularSearchReturn['result']['items'];
 type PartialSearchResult<ItemType extends keyof SearchItems> = Pick<
@@ -22,6 +23,7 @@ export function SearchResults({
     return null;
   }
 
+
   return children({...result.items, term});
 }
 
@@ -40,7 +42,7 @@ function SearchResultsArticles({
 
   return (
     <div className="search-result">
-      <h2>Articles</h2>
+      <h2>Articole</h2>
       <div>
         {articles?.nodes?.map((article) => {
           const articleUrl = urlWithTrackingParams({
@@ -70,7 +72,7 @@ function SearchResultsPages({term, pages}: PartialSearchResult<'pages'>) {
 
   return (
     <div className="search-result">
-      <h2>Pages</h2>
+      <h2>Pagini</h2>
       <div>
         {pages?.nodes?.map((page) => {
           const pageUrl = urlWithTrackingParams({
@@ -97,16 +99,20 @@ function SearchResultsProducts({
   term,
   products,
 }: PartialSearchResult<'products'>) {
-  if (!products?.nodes.length) {
+  // catalog pieces are shown above as EMC cards
+  const others = products?.nodes.filter((p) => !CATALOG_HANDLES.has(p.handle)) ?? [];
+  if (!others.length) {
     return null;
   }
 
   return (
     <div className="search-result">
-      <h2>Products</h2>
+      <h2>Alte produse</h2>
       <Pagination connection={products}>
         {({nodes, isLoading, NextLink, PreviousLink}) => {
-          const ItemsMarkup = nodes.map((product) => {
+          const ItemsMarkup = nodes
+            .filter((product) => !CATALOG_HANDLES.has(product.handle))
+            .map((product) => {
             const productUrl = urlWithTrackingParams({
               baseUrl: `/products/${product.handle}`,
               trackingParams: product.trackingParameters,
@@ -135,7 +141,7 @@ function SearchResultsProducts({
             <div>
               <div>
                 <PreviousLink>
-                  {isLoading ? 'Loading...' : <span>↑ Load previous</span>}
+                  {isLoading ? 'Se încarcă…' : <span>↑ Rezultatele anterioare</span>}
                 </PreviousLink>
               </div>
               <div>
@@ -144,7 +150,7 @@ function SearchResultsProducts({
               </div>
               <div>
                 <NextLink>
-                  {isLoading ? 'Loading...' : <span>Load more ↓</span>}
+                  {isLoading ? 'Se încarcă…' : <span>Mai multe rezultate ↓</span>}
                 </NextLink>
               </div>
             </div>
@@ -156,6 +162,21 @@ function SearchResultsProducts({
   );
 }
 
-function SearchResultsEmpty() {
-  return <p>No results, try a different search.</p>;
+function SearchResultsEmpty({term}: {term?: string}) {
+  return (
+    <div className="search-empty">
+      <p className="lead">
+        {term ? (
+          <>
+            Niciun rezultat pentru <q>{term}</q>.
+          </>
+        ) : (
+          'Scrie numele unei piese sau o categorie: birou, pat, masă.'
+        )}
+      </p>
+      <Link className="btn" to="/collections/all">
+        Vezi toate produsele
+      </Link>
+    </div>
+  );
 }

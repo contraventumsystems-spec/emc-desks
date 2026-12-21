@@ -1,4 +1,4 @@
-import {Suspense} from 'react';
+import {Suspense, useEffect, useRef, useState} from 'react';
 import {Await, Link, NavLink, useAsyncValue} from 'react-router';
 import {
   type CartViewPayload,
@@ -7,51 +7,66 @@ import {
 } from '@shopify/hydrogen';
 import type {HeaderQuery, CartApiQueryFragment} from 'storefrontapi.generated';
 import {useAside} from '~/components/Aside';
-import {BRAND, NAV, TRUST} from '~/lib/brand';
-import {
-  IconBag,
-  IconCheck,
-  IconMenu,
-  IconPhone,
-  IconSearch,
-  IconUser,
-} from '~/components/Icons';
-import logo from '~/assets/brand/EMC_logo_orizontal_pe_verde.svg';
+import {BRAND, NAV} from '~/lib/brand';
+import {IconBag, IconSearch, IconUser} from '~/components/Icons';
+import {Logo} from '~/components/Logo';
+import {ButtonA, ButtonLink} from '~/components/Button';
+import {lockScroll} from '~/components/motion/MotionProvider';
 
 interface HeaderProps {
   header: HeaderQuery;
   cart: Promise<CartApiQueryFragment | null>;
   isLoggedIn: Promise<boolean>;
   publicStoreDomain: string;
+  accountEnabled?: boolean;
 }
 
-type Viewport = 'desktop' | 'mobile';
+/**
+ * Fixed header: transparent over the hero, glass bar after 60px,
+ * hides while scrolling down and returns on the way up.
+ */
+export function Header({isLoggedIn, cart, accountEnabled}: HeaderProps) {
+  const [solid, setSolid] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const lastY = useRef(0);
+  const {type} = useAside();
 
-export function AnnouncementBar() {
-  return (
-    <div className="announce">
-      <div className="container">
-        {TRUST.slice(0, 3).map((t) => (
-          <span key={t.title}>
-            <IconCheck size={14} />
-            {t.title}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      setSolid(y > 60);
+      const d = y - lastY.current;
+      if (Math.abs(d) > 8) {
+        setHidden(d > 0 && y > 200);
+        lastY.current = y;
+      }
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, {passive: true});
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-export function Header({isLoggedIn, cart}: HeaderProps) {
   return (
-    <header className="header">
-      <div className="container">
-        <HeaderMenuMobileToggle />
-        <Link prefetch="intent" to="/" className="header-logo" aria-label="EMC — acasă">
-          <img src={logo} alt="EMC – Electro Metal Construct" width={128} height={40} />
+    <header
+      className={`header is-solid${hidden && type === 'closed' ? ' is-hidden' : ''}`}
+      data-scrolled={solid ? '' : undefined}
+    >
+      <div className="container header-inner">
+        <Link
+          prefetch="intent"
+          viewTransition
+          to="/"
+          className="header-logo"
+          aria-label="EMC — acasă"
+        >
+          <Logo />
         </Link>
         <HeaderMenu viewport="desktop" />
-        <HeaderCtas isLoggedIn={isLoggedIn} cart={cart} />
+        <HeaderCtas
+          isLoggedIn={isLoggedIn}
+          cart={cart}
+          accountEnabled={accountEnabled}
+        />
       </div>
     </header>
   );
@@ -62,25 +77,22 @@ export function Header({isLoggedIn, cart}: HeaderProps) {
  * looks right before the Shopify menu is configured. To switch to the
  * Shopify "main-menu", map header.menu.items here instead.
  */
-export function HeaderMenu({viewport}: {viewport: Viewport; [key: string]: unknown}) {
-  const className = `header-menu-${viewport}`;
-  const {close} = useAside();
-
+export function HeaderMenu({
+  viewport,
+}: {
+  viewport: 'desktop' | 'mobile';
+  [key: string]: unknown;
+}) {
   return (
-    <nav className={className} role="navigation">
-      {viewport === 'mobile' && (
-        <NavLink end onClick={close} prefetch="intent" to="/">
-          Acasă
-        </NavLink>
-      )}
+    <nav className={`header-menu-${viewport}`} aria-label="Principal">
       {NAV.map((item) => (
         <NavLink
           className={({isActive}) =>
             `header-menu-item${isActive ? ' active' : ''}`
           }
           key={item.to}
-          onClick={close}
           prefetch="intent"
+          viewTransition
           to={item.to}
         >
           {item.title}
@@ -93,50 +105,147 @@ export function HeaderMenu({viewport}: {viewport: Viewport; [key: string]: unkno
 function HeaderCtas({
   isLoggedIn,
   cart,
-}: Pick<HeaderProps, 'isLoggedIn' | 'cart'>) {
+  accountEnabled,
+}: Pick<HeaderProps, 'isLoggedIn' | 'cart' | 'accountEnabled'>) {
+  const {open} = useAside();
   return (
-    <nav className="header-ctas" role="navigation">
-      <a className="header-phone" href={BRAND.phoneHref}>
-        <IconPhone size={16} />
-        {BRAND.phone}
-      </a>
-      <SearchToggle />
-      <NavLink prefetch="intent" to="/account" className="icon-btn">
-        <Suspense fallback={<span className="sr-only">Cont</span>}>
-          <Await resolve={isLoggedIn} errorElement={<span className="sr-only">Cont</span>}>
-            {(isLoggedIn) => (
-              <span className="sr-only">
-                {isLoggedIn ? 'Contul meu' : 'Autentificare'}
-              </span>
-            )}
-          </Await>
-        </Suspense>
-        <IconUser />
-      </NavLink>
+    <div className="header-ctas">
+      <button
+        className="icon-btn icon-btn-desktop"
+        onClick={() => open('search')}
+        aria-label="Caută"
+      >
+        <IconSearch />
+      </button>
+      {accountEnabled && (
+        <NavLink
+          prefetch="intent"
+          to="/account"
+          className="icon-btn icon-btn-desktop"
+        >
+          <Suspense fallback={<span className="sr-only">Cont</span>}>
+            <Await
+              resolve={isLoggedIn}
+              errorElement={<span className="sr-only">Cont</span>}
+            >
+              {(isLoggedIn) => (
+                <span className="sr-only">
+                  {isLoggedIn ? 'Contul meu' : 'Autentificare'}
+                </span>
+              )}
+            </Await>
+          </Suspense>
+          <IconUser />
+        </NavLink>
+      )}
       <CartToggle cart={cart} />
-    </nav>
+      <ButtonLink
+        to="/products/birou-zenit"
+        size="sm"
+        className="header-reserve"
+        chip={false}
+      >
+        Configurează
+      </ButtonLink>
+      <button
+        type="button"
+        className="btn-glass btn-sm menu-pill"
+        onClick={() => open('mobile')}
+        aria-label="Deschide meniul"
+      >
+        Meniu
+        <span className="menu-bars" aria-hidden="true">
+          <i />
+          <i />
+        </span>
+      </button>
+    </div>
   );
 }
 
-function HeaderMenuMobileToggle() {
-  const {open} = useAside();
+/** Full-screen menu sheet for phones and tablets. */
+export function MenuSheet() {
+  const {type, close} = useAside();
+  const open = type === 'mobile';
+  const sheet = useRef<HTMLDivElement>(null);
+
+  // the sheet owns its own scroll lock; Aside.Provider closes it on navigation
+  useEffect(() => {
+    if (sheet.current) sheet.current.inert = !open;
+    lockScroll('menu', open);
+  }, [open]);
+
+  useEffect(() => () => lockScroll('menu', false), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, close]);
+
   return (
-    <button
-      className="icon-btn header-menu-mobile-toggle"
-      onClick={() => open('mobile')}
-      aria-label="Deschide meniul"
+    <div
+      ref={sheet}
+      className={`menu-sheet${open ? ' is-open' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Meniu"
+      aria-hidden={!open}
+      data-lenis-prevent
     >
-      <IconMenu />
-    </button>
-  );
-}
-
-function SearchToggle() {
-  const {open} = useAside();
-  return (
-    <button className="icon-btn" onClick={() => open('search')} aria-label="Caută">
-      <IconSearch />
-    </button>
+      <div className="menu-sheet-top">
+        <Link
+          to="/"
+          className="header-logo"
+          aria-label="EMC — acasă"
+          onClick={close}
+        >
+          <Logo />
+        </Link>
+        <button type="button" className="btn-glass btn-sm" onClick={close}>
+          Închide
+        </button>
+      </div>
+      <nav aria-label="Principal">
+        {[{title: 'Acasă', to: '/'}, ...NAV].map((item, i) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to === '/'}
+            prefetch="intent"
+            viewTransition
+            onClick={close}
+            className={({isActive}) => (isActive ? 'active' : '')}
+            style={{'--i': i} as React.CSSProperties}
+          >
+            {item.title}
+            <small>{String(i + 1).padStart(2, '0')}</small>
+          </NavLink>
+        ))}
+      </nav>
+      <div className="menu-sheet-foot">
+        <ButtonLink
+          to="/products/birou-zenit"
+          onClick={close}
+          className="btn-block"
+        >
+          Configurează biroul
+        </ButtonLink>
+        <ButtonLink
+          to="/la-comanda"
+          onClick={close}
+          variant="ghost"
+          className="btn-block"
+          chip={false}
+        >
+          Programează o consultație
+        </ButtonLink>
+        <ButtonA href={BRAND.phoneHref} variant="ghost" className="btn-block">
+          {BRAND.phone}
+        </ButtonA>
+      </div>
+    </div>
   );
 }
 

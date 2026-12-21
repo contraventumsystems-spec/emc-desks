@@ -5,6 +5,8 @@ import {useVariantUrl} from '~/lib/variants';
 import {Link} from 'react-router';
 import {ProductPrice} from './ProductPrice';
 import {useAside} from './Aside';
+import {getProduct, renderOf} from '~/lib/catalog';
+import {MAX_LINE_QUANTITY} from '~/lib/commerce';
 import type {
   CartApiQueryFragment,
   CartLineFragment,
@@ -37,7 +39,7 @@ export function CartLineItem({
   return (
     <li key={id} className="cart-line">
       <div className="cart-line-inner">
-        {image && (
+        {image ? (
           <Image
             alt={title}
             aspectRatio="1/1"
@@ -46,6 +48,8 @@ export function CartLineItem({
             loading="lazy"
             width={100}
           />
+        ) : (
+          <CatalogThumb handle={product.handle} title={product.title} />
         )}
 
         <div>
@@ -79,7 +83,7 @@ export function CartLineItem({
       {lineItemChildren ? (
         <div>
           <p id={childrenLabelId} className="sr-only">
-            Line items with {product.title}
+            Componente pentru {product.title}
           </p>
           <ul aria-labelledby={childrenLabelId} className="cart-line-children">
             {lineItemChildren.map((childLine) => (
@@ -110,10 +114,10 @@ function CartLineQuantity({line}: {line: CartLine}) {
 
   return (
     <div className="cart-line-quantity">
-      <small>Cantitate: {quantity}</small>
+      <small aria-live="polite">Cantitate: {quantity}</small>
       <CartLineUpdateButton lines={[{id: lineId, quantity: prevQuantity}]}>
         <button
-          aria-label="Decrease quantity"
+          aria-label="Scade cantitatea"
           disabled={quantity <= 1 || !!isOptimistic}
           name="decrease-quantity"
           value={prevQuantity}
@@ -124,10 +128,10 @@ function CartLineQuantity({line}: {line: CartLine}) {
       &nbsp;
       <CartLineUpdateButton lines={[{id: lineId, quantity: nextQuantity}]}>
         <button
-          aria-label="Increase quantity"
+          aria-label="Crește cantitatea"
           name="increase-quantity"
           value={nextQuantity}
-          disabled={!!isOptimistic}
+          disabled={!!isOptimistic || quantity >= MAX_LINE_QUANTITY}
         >
           <span>&#43;</span>
         </button>
@@ -194,4 +198,21 @@ function CartLineUpdateButton({
  */
 function getUpdateKey(lineIds: string[]) {
   return [CartForm.ACTIONS.LinesUpdate, ...lineIds].join('-');
+}
+
+/** Catalog render when the Shopify variant has no image yet. */
+function CatalogThumb({handle, title}: {handle: string; title: string}) {
+  const piece = getProduct(handle);
+  const src = piece ? renderOf(piece.art) : null;
+  if (!src) return null;
+  return (
+    <img
+      src={src}
+      alt={title}
+      width={100}
+      height={100}
+      loading="lazy"
+      className="cart-line-thumb"
+    />
+  );
 }

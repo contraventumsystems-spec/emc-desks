@@ -1,35 +1,86 @@
-import {Link} from 'react-router';
+import {Link, useViewTransitionState} from 'react-router';
 import {Image, Money} from '@shopify/hydrogen';
 import type {ProductItemFragment} from 'storefrontapi.generated';
 import {ProductArt} from '~/components/ProductArt';
-import {formatLei, type DemoProduct} from '~/lib/catalog';
+import {formatLei, renderOf, type DemoProduct} from '~/lib/catalog';
+import {formatMoney, type CommerceSummary} from '~/lib/commerce';
 
-const FRAME_SWATCHES = ['#151A16', '#F2F2EE', '#3A3F3B', '#609C5C'];
-
-/** Card for a demo catalog product (SVG placeholder art). */
-export function DemoProductCard({product}: {product: DemoProduct}) {
+/**
+ * Card for a demo catalog product (3D studio render on a studio plate).
+ * While navigating to its product page, the image carries the shared
+ * view-transition name so it morphs into the product viewer.
+ */
+export function DemoProductCard({
+  product,
+  eager,
+  commerce,
+}: {
+  product: DemoProduct;
+  eager?: boolean;
+  /** Shopify price/availability when the piece is sold online. */
+  commerce?: CommerceSummary | null;
+}) {
+  const to = `/products/${product.handle}`;
+  const morphing = useViewTransitionState(to);
+  const img = renderOf(product.art);
+  const dims = product.specs.find((s) => s.label.startsWith('Dimensiuni'))?.value;
   return (
-    <Link className="product-card" to={`/products/${product.handle}`} prefetch="intent">
-      <div className="product-card-media">
-        {product.badge && <span className="product-card-badge">{product.badge}</span>}
-        <ProductArt variant={product.art} title={product.title} />
-      </div>
-      <div className="swatches" aria-hidden="true">
-        {FRAME_SWATCHES.map((c) => (
-          <span key={c} className="swatch-dot" style={{background: c}} />
-        ))}
+    <Link className="product-card group" to={to} prefetch="intent" viewTransition>
+      <div
+        className="product-card-media"
+        style={morphing ? {viewTransitionName: 'pdp-media'} : undefined}
+      >
+        {product.badge && <span className="product-card-badge tag">{product.badge}</span>}
+        {img ? (
+          <img
+            src={img}
+            alt={`${product.title} — ${product.subtitle}`}
+            width={1600}
+            height={1200}
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+          />
+        ) : (
+          <ProductArt variant={product.art} title={product.title} />
+        )}
       </div>
       <div className="product-card-body">
         <div>
           <div className="product-card-title">{product.title}</div>
           <div className="product-card-sub">{product.subtitle}</div>
+          {dims && <div className="product-card-dims">{dims}</div>}
         </div>
-        <div className="product-card-price">
-          <small>de la</small>
-          {formatLei(product.price)}
-        </div>
+        <CardPrice product={product} commerce={commerce} />
       </div>
     </Link>
+  );
+}
+
+function CardPrice({
+  product,
+  commerce,
+}: {
+  product: DemoProduct;
+  commerce?: CommerceSummary | null;
+}) {
+  if (commerce) {
+    const varies = commerce.minPrice.amount !== commerce.maxPrice.amount;
+    return (
+      <div className="product-card-price">
+        {!commerce.availableForSale ? (
+          <small>indisponibil</small>
+        ) : (
+          varies && <small>de la</small>
+        )}
+        {formatMoney(commerce.minPrice)}
+      </div>
+    );
+  }
+  return (
+    <div className="product-card-price">
+      <small>{product.purchase === 'quote' ? 'ofertă · de la' : 'orientativ · de la'}</small>
+      {formatLei(product.price)}
+    </div>
   );
 }
 
@@ -41,12 +92,18 @@ export function ShopifyProductCard({
   product: ProductItemFragment;
   loading?: 'eager' | 'lazy';
 }) {
+  const to = `/products/${product.handle}`;
+  const morphing = useViewTransitionState(to);
   const image = product.featuredImage;
   return (
-    <Link className="product-card" to={`/products/${product.handle}`} prefetch="intent">
-      <div className="product-card-media">
+    <Link className="product-card group" to={to} prefetch="intent" viewTransition>
+      <div
+        className="product-card-media"
+        style={morphing ? {viewTransitionName: 'pdp-media'} : undefined}
+      >
         {image && (
           <Image
+            className="is-photo"
             alt={image.altText || product.title}
             aspectRatio="4/3"
             data={image}

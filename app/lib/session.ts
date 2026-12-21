@@ -28,6 +28,8 @@ export class AppSession implements HydrogenSession {
         httpOnly: true,
         path: '/',
         sameSite: 'lax',
+        // HTTPS-only on Oxygen; plain http still works for local dev
+        secure: new URL(request.url).protocol === 'https:',
         secrets,
       },
     });

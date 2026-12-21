@@ -1,4 +1,6 @@
 import {Link, useLoaderData} from 'react-router';
+import {BRAND} from '~/lib/brand';
+import {POLICY_PAGES} from '~/lib/policies';
 import type {Route} from './+types/policies.$handle';
 import {type Shop} from '@shopify/hydrogen/storefront-api-types';
 
@@ -8,52 +10,78 @@ type SelectedPolicies = keyof Pick<
 >;
 
 export const meta: Route.MetaFunction = ({data}) => {
-  return [{title: `Hydrogen | ${data?.policy.title ?? ''}`}];
+  return [{title: `${data?.title ?? 'Politici'} | EMC – Electro Metal Construct`}];
 };
 
 export async function loader({params, context}: Route.LoaderArgs) {
-  if (!params.handle) {
-    throw new Response('No handle was passed in', {status: 404});
+  const page = POLICY_PAGES.find((p) => p.handle === params.handle);
+  if (!page) {
+    throw new Response('Pagina nu există', {status: 404});
   }
 
-  const policyName = params.handle.replace(
+  const policyName = page.handle.replace(
     /-([a-z])/g,
     (_: unknown, m1: string) => m1.toUpperCase(),
   ) as SelectedPolicies;
 
-  const data = await context.storefront.query(POLICY_CONTENT_QUERY, {
-    variables: {
-      privacyPolicy: false,
-      shippingPolicy: false,
-      termsOfService: false,
-      refundPolicy: false,
-      [policyName]: true,
-      language: context.storefront.i18n?.language,
-    },
-  });
+  const data = await context.storefront
+    .query(POLICY_CONTENT_QUERY, {
+      variables: {
+        privacyPolicy: false,
+        shippingPolicy: false,
+        termsOfService: false,
+        refundPolicy: false,
+        [policyName]: true,
+        language: context.storefront.i18n?.language,
+      },
+    })
+    .catch((error: unknown) => {
+      console.error(error);
+      return null;
+    });
 
-  const policy = data.shop?.[policyName];
-
-  if (!policy) {
-    throw new Response('Could not find the policy', {status: 404});
-  }
-
-  return {policy};
+  const policy = data?.shop?.[policyName] ?? null;
+  // Shopify's untranslated default title ("Privacy policy") is replaced by ours.
+  return {title: page.title, body: policy?.body ?? null};
 }
 
+/**
+ * Store policy page. Content comes from Shopify Admin → Settings → Policies.
+ * While a policy is not filled in there, the page says so honestly and gives
+ * a real contact: no raw error, no invented legal text. Launch blocker until
+ * EMC publishes the approved text.
+ */
 export default function Policy() {
-  const {policy} = useLoaderData<typeof loader>();
+  const {title, body} = useLoaderData<typeof loader>();
 
   return (
     <div className="policy">
-      <br />
-      <br />
-      <div>
-        <Link to="/policies">← Back to Policies</Link>
-      </div>
-      <br />
-      <h1>{policy.title}</h1>
-      <div dangerouslySetInnerHTML={{__html: policy.body}} />
+      <nav className="breadcrumbs" aria-label="Breadcrumb">
+        <Link to="/">Acasă</Link>
+        <span>/</span>
+        <Link to="/policies">Politici</Link>
+        <span>/</span>
+        <span>{title}</span>
+      </nav>
+      <h1 style={{marginTop: '1.5rem'}}>{title}</h1>
+      {body ? (
+        <div className="policy-body" dangerouslySetInnerHTML={{__html: body}} />
+      ) : (
+        <div className="policy-body">
+          <p className="lead">
+            Textul complet al acestei politici este în curs de aprobare și va
+            fi publicat aici înainte de lansare.
+          </p>
+          <p>
+            Până atunci îți răspundem direct la orice întrebare: telefon{' '}
+            <a href={BRAND.phoneHref}>{BRAND.phone}</a> sau e-mail{' '}
+            <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>.
+          </p>
+        </div>
+      )}
+      <p style={{marginTop: '3rem'}}>
+        <Link to="/policies">← Toate politicile</Link>
+      </p>
     </div>
   );
 }
