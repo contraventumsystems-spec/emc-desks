@@ -19,6 +19,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 import resetStyles from '~/styles/reset.css?url';
 import appStyles from '~/styles/app.css?url';
 import {PageLayout} from './components/PageLayout';
+import {organizationLd, websiteLd} from '~/lib/seo';
 
 export type RootLoader = typeof loader;
 
@@ -80,6 +81,8 @@ export async function loader(args: Route.LoaderArgs) {
   return {
     ...deferredData,
     ...criticalData,
+    // absolute origin for canonicals, Open Graph and JSON-LD
+    siteUrl: new URL(args.request.url).origin,
     publicStoreDomain: env.PUBLIC_STORE_DOMAIN,
     // the account link only shows when Customer Account API is configured
     accountEnabled: Boolean(env.PUBLIC_CUSTOMER_ACCOUNT_API_CLIENT_ID),
@@ -148,6 +151,8 @@ function loadDeferredData({context}: Route.LoaderArgs) {
 
 export function Layout({children}: {children?: React.ReactNode}) {
   const nonce = useNonce();
+  const root = useRouteLoaderData<RootLoader>('root');
+  const siteUrl = root?.siteUrl;
 
   return (
     <html lang="ro" suppressHydrationWarning>
@@ -155,6 +160,7 @@ export function Layout({children}: {children?: React.ReactNode}) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <meta name="theme-color" content="#0b0b0b" />
+        <meta name="format-detection" content="telephone=no" />
         {/* hide reveal targets before first paint only when motion is allowed; unhide if JS never boots */}
         <script
           nonce={nonce}
@@ -168,6 +174,15 @@ export function Layout({children}: {children?: React.ReactNode}) {
         <link rel="stylesheet" href={appStyles}></link>
         <Meta />
         <Links />
+        {siteUrl && (
+          <script
+            type="application/ld+json"
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{
+              __html: jsonLdString([organizationLd(siteUrl), websiteLd(siteUrl)]),
+            }}
+          />
+        )}
       </head>
       <body>
         {children}
@@ -176,6 +191,11 @@ export function Layout({children}: {children?: React.ReactNode}) {
       </body>
     </html>
   );
+}
+
+/** JSON-LD is HTML-embedded: escape "<" so a value can never close the tag. */
+function jsonLdString(data: unknown) {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
 export default function App() {

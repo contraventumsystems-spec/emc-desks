@@ -6,12 +6,30 @@ import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import type {ProductItemFragment} from 'storefrontapi.generated';
 import {CollectionHero} from '~/components/CollectionHero';
 import {DemoProductCard, ShopifyProductCard} from '~/components/ProductCard';
-import {getCategory, getProductsByCategory} from '~/lib/catalog';
+import {getCategory, getProductsByCategory, renderOf} from '~/lib/catalog';
+import {breadcrumbLd, itemListLd, seoMeta, siteUrlFrom} from '~/lib/seo';
 import {CATALOG_HANDLES, commerceFor, getCommerceIndex} from '~/lib/commerce';
 
-export const meta: Route.MetaFunction = ({data}) => {
-  const title = data?.collection?.title ?? data?.demo?.title ?? '';
-  return [{title: `${title} | EMC – Electro Metal Construct`}];
+export const meta: Route.MetaFunction = ({data, matches}) => {
+  const origin = siteUrlFrom(matches);
+  const demo = data?.demo;
+  const collection = data?.collection;
+  const handle = demo?.handle ?? collection?.handle ?? '';
+  const title = demo?.title ?? collection?.title ?? '';
+  return seoMeta({
+    origin,
+    title: `${title}${demo ? ` din oțel și lemn masiv` : ''} | EMC`,
+    description: demo?.description ?? collection?.description ?? '',
+    path: `/collections/${handle}`,
+    image: demo ? renderOf(demo.art) : undefined,
+    jsonLd: [
+      breadcrumbLd(origin, [
+        {name: 'Acasă', path: '/'},
+        {name: title, path: `/collections/${handle}`},
+      ]),
+      ...(demo ? [itemListLd(origin, title, getProductsByCategory(demo.handle))] : []),
+    ],
+  });
 };
 
 export async function loader(args: Route.LoaderArgs) {

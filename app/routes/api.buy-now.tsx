@@ -30,9 +30,16 @@ export async function action({request, context}: Route.ActionArgs) {
   if (request.method !== 'POST') {
     return fail('Metodă nepermisă.', 405);
   }
+  // CSRF: a purchase starts only from this storefront's own pages.
+  if (!isSameOrigin(request)) {
+    return fail('Cerere respinsă.', 403);
+  }
 
   const {storefront} = context;
-  const form = await request.formData();
+  const form = await request.formData().catch(() => null);
+  if (!form) {
+    return fail('Selecția nu este validă. Reîncarcă pagina și încearcă din nou.', 400);
+  }
   const merchandiseId = String(form.get('merchandiseId') ?? '');
   const quantity = parseQuantity(form.get('quantity'));
 
@@ -95,6 +102,21 @@ export async function action({request, context}: Route.ActionArgs) {
     status: 303,
     headers: {'Cache-Control': 'no-store'},
   });
+}
+
+/**
+ * Browsers send Origin on every cross-site POST (and Sec-Fetch-Site on all
+ * modern ones). A missing header means a non-browser client, which cannot
+ * ride a shopper's session, so only an explicit foreign origin is refused.
+ */
+function isSameOrigin(request: Request) {
+  // Sec-Fetch-Site is set by the browser and cannot be forged by a page;
+  // it also survives proxies that rewrite the Host.
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site) return site === 'same-origin';
+  const origin = request.headers.get('Origin');
+  if (!origin) return true;
+  return origin === new URL(request.url).origin;
 }
 
 const BUY_NOW_CART_CREATE = `#graphql

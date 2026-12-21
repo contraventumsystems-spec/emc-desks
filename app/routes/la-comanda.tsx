@@ -1,20 +1,22 @@
 import {useState} from 'react';
 import {Link, useSearchParams} from 'react-router';
 import type {Route} from './+types/la-comanda';
+import {seoMeta, siteUrlFrom} from '~/lib/seo';
 import {Reveal} from '~/components/motion/Reveal';
 import {ButtonA} from '~/components/Button';
 import {IconCheck, IconMail, IconPhone} from '~/components/Icons';
 import {BRAND} from '~/lib/brand';
 import {CATEGORIES, getProduct} from '~/lib/catalog';
 
-export const meta: Route.MetaFunction = () => [
-  {title: 'Consultație | EMC – Electro Metal Construct'},
-  {
-    name: 'description',
-    content:
+export const meta: Route.MetaFunction = ({matches}) =>
+  seoMeta({
+    origin: siteUrlFrom(matches),
+    title: 'Birou la comandă – consultație gratuită și randare 3D | EMC',
+    description:
       'Trimite-ne o fotografie sau o schiță și construim mobilierul dorit din metal și lemn. Ofertă și randare 3D în 24 de ore.',
-  },
-];
+    path: '/la-comanda',
+    image: '/renders/zdesk-exploded.webp',
+  });
 
 /**
  * Quote request form.

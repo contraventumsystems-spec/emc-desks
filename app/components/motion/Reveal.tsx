@@ -1,12 +1,14 @@
 import {useRef, type ComponentPropsWithoutRef, type ElementType} from 'react';
-import {gsap, ScrollTrigger, useGSAP, MOTION_OK, REDUCED} from '~/lib/motion';
+import {gsap, ScrollTrigger, useGSAP, DESKTOP, MOTION_OK, REDUCED} from '~/lib/motion';
 
 type RevealProps<T extends ElementType> = {as?: T} & ComponentPropsWithoutRef<T>;
 
 /**
  * One GSAP context per section; transform + opacity only.
- *  [data-split]     headings: rise 40px
- *  [data-fade]      blocks: rise 20px, batched (one trigger per batch, not per element)
+ *  [data-split]     headings: rise 40px (56px on phones)
+ *  [data-fade]      blocks: rise 20px, batched (one trigger per batch, not per element);
+ *                   on phones they rise further and settle from 96% scale, so the
+ *                   motion still reads on a small screen held at arm's length
  *  [data-count]     number counts up once
  *  [data-parallax]  inner [data-parallax-inner] drifts a few % while scrolling
  *  [data-delay]     seconds
@@ -24,8 +26,14 @@ export function Reveal<T extends ElementType = 'section'>({as, children, ...rest
 
       mm.add(MOTION_OK, () => {
         const items = q('[data-split], [data-fade]');
+        const phone = !window.matchMedia(DESKTOP).matches;
         items.forEach((el) => {
-          gsap.set(el, {y: el.hasAttribute('data-split') ? 40 : 20});
+          const split = el.hasAttribute('data-split');
+          gsap.set(el, {
+            y: split ? (phone ? 56 : 40) : phone ? 36 : 20,
+            scale: !split && phone ? 0.96 : 1,
+            transformOrigin: '50% 100%',
+          });
         });
         ScrollTrigger.batch(items, {
           start: 'top 90%',
@@ -34,7 +42,8 @@ export function Reveal<T extends ElementType = 'section'>({as, children, ...rest
             gsap.to(batch, {
               opacity: 1,
               y: 0,
-              duration: 1,
+              scale: 1,
+              duration: phone ? 0.9 : 1,
               ease: 'expo.out',
               stagger: 0.07,
               delay: (_i: number, el: HTMLElement) => parseFloat(el.dataset.delay || '0'),
@@ -78,7 +87,7 @@ export function Reveal<T extends ElementType = 'section'>({as, children, ...rest
       });
 
       mm.add(REDUCED, () => {
-        gsap.set(q('[data-split], [data-fade]'), {opacity: 1, y: 0});
+        gsap.set(q('[data-split], [data-fade]'), {opacity: 1, y: 0, scale: 1});
       });
     },
     {scope: ref},
